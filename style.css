@@ -346,3 +346,14 @@ img.av { object-fit: cover; background: #e5ebf2; padding: 0; border: 0; }
 .tw { position: relative; width: 31%; max-width: 120px; }
 .thumbs .tw img { width: 100%; max-width: none; display: block; }
 .iw.gif::after, .tw.gif::after { content: "GIF"; position: absolute; left: 4px; bottom: 4px; background: rgba(0,0,0,.6); color: #fff; font-size: 10px; font-weight: 700; padding: 0 4px; border-radius: 3px; pointer-events: none; }
+
+/* 悄悄话帖 */
+.tag.sec { background: #6a3fa0; }
+.secbox { margin-top: 10px; background: #f5f0fb; border: 1px solid #cdb8e8; border-radius: 9px; padding: 9px 11px; font-size: 14px; line-height: 1.7; }
+.secbox .st1 { font-weight: 700; color: #4b2a7b; font-size: 15px; }
+.secbox .ok { color: var(--green); }
+.vd { display: inline-block; margin-top: 4px; font-size: 13px; font-weight: 700; padding: 1px 8px; border-radius: 10px; }
+.vd.right { background: #e3f4ea; color: #1f6b41; } .vd.wrong { background: #fdecee; color: #8a0010; }
+.judge { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
+.numin { width: 60px; border: 1px solid #c4d3e4; border-radius: 6px; padding: 3px 6px; font-size: 15px; margin: 0 4px; }
+.chk input.numin { width: 64px; height: auto; }

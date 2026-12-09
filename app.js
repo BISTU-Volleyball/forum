@@ -119,7 +119,7 @@
     return `<b>${esc(evTime(ev.time))}</b>　${esc(ev.place)}　${past ? '已结束' : full ? '<span class="full">已满</span>' : ''} 已报 ${ev.n}/${ev.cap}`;
   }
   function card(p) {
-    const flags = (p.pinned ? '<span class="tag pin">置顶</span>' : '') + (p.featured ? '<span class="tag ft">精</span>' : '') + (p.locked ? '<span class="tag lk">锁</span>' : '');
+    const flags = (p.secret ? '<span class="tag sec">🤫</span>' : '') + (p.pinned ? '<span class="tag pin">置顶</span>' : '') + (p.featured ? '<span class="tag ft">精</span>' : '') + (p.locked ? '<span class="tag lk">锁</span>' : '');
     const th = p.thumbs.length ? `<div class="thumbs">${p.thumbs.map(t => `<span class="tw${/g$/.test(t.id) ? ' gif' : ''}"><img loading="lazy" data-id="${esc(t.id)}" data-k="thumb" src="${esc(t.url)}" alt=""></span>`).join('')}${p.nImages > 3 ? `<span class="more">共${p.nImages}张</span>` : ''}</div>` : '';
     return `<a class="card" href="#/p/${esc(p.id)}">
       <div class="t">${flags}${btag(p.board)}${esc(p.title)}</div>
@@ -699,6 +699,14 @@
           : past ? '<button class="jbtn" disabled>已结束</button>' : full ? '<button class="jbtn" disabled>人数已满</button>' : '<button class="jbtn" data-join>我要参加</button>'}
           ${ev.people.length ? '<button class="jbtn out" data-copy>📋 复制名单</button>' : ''}</div></div>`;
     }
+    function secretHtml() {
+      const sc = p.secret; if (!sc) return '';
+      const wn = sc.winners && sc.winners.length ? sc.winners.map(w => esc(w.nick)).join('、') : '';
+      return `<div class="secbox"><div class="st1">🤫 悄悄话帖</div>
+        <div>${sc.all ? '你是超级管理员，能看到所有回复，可以在每条回复下判定对错。' : '你的回复只有你自己和超级管理员能看到，别人看不到你写了什么。'}</div>
+        <div>每人最多回复 <b>${sc.max}</b> 次${sc.all ? '' : sc.right ? '，<b class="ok">你已经答对啦 🎉</b>' : `，你还剩 <b>${sc.left}</b> 次`}。已参与 <b>${sc.people}</b> 人。</div>
+        ${(sc.showWinners || sc.all) ? `<div>🎉 已猜中：${wn || '暂时还没有'}${!sc.showWinners && sc.all ? '（名单仅你可见）' : ''}</div>` : ''}</div>`;
+    }
     function pollHtml() {
       const pl = p.poll; if (!pl) return '';
       const voted = !!pl.mine, show = voted || pl.closed;
@@ -718,6 +726,7 @@
         ${p.deleted ? '<div class="hint warn">该帖已删除（仅管理员可见）</div>' : ''}
         ${p.hidden ? `<div class="hint warn">${p.hiddenForMe ? '该帖被多位会员举报，等待管理员处理' : '该帖被多位会员举报，暂时对其他人隐藏，等待管理员处理'}</div>` : ''}
         ${p.body ? `<div class="body">${rich(p.body, p.mentions)}</div>` : ''}${imgGrid(p.images)}${pollHtml()}${evHtml()}
+        ${secretHtml()}
         ${p.editedAt ? `<div class="edited">编辑于 ${rel(p.editedAt)}</div>` : ''}
         <div class="acts"><button class="act ${p.liked ? 'on' : ''}" data-like>👍 ${p.likes || '赞'}</button><span class="act">💬 ${p.replies}</span></div></div>`;
     }
@@ -728,6 +737,8 @@
       return `<div class="floor" id="f${r.floor}" data-id="${esc(r.id)}">${ulink(r.author, avatar(r.author, 'm'))}<div class="main">
         <div class="hd">${ulink(r.author, `<span class="nk">${esc(r.author.nick)}</span>`)}${r.author.guest ? '<span class="badge gst">亲友</span>' : ''}${r.author.role ? `<span class="badge">${r.author.role === 'super' ? '超管' : '管理员'}</span>` : ''}${r.author.college ? `<span class="col">${esc(r.author.college)}</span>` : ''}<span>· ${rel(r.at)}${r.editedAt ? ' · 已编辑' : ''}</span><span class="fl">${r.floor}楼</span></div>
         ${main}${r.hidden && !r.hiddenForMe ? '<div class="hint warn">该楼被多人举报，暂时对其他人隐藏</div>' : ''}
+        ${r.verdict ? `<div class="vd ${r.verdict}">${r.verdict === 'right' ? '✅ 猜对了' : '❌ 没猜对'}</div>` : ''}
+        ${p.secret && p.secret.all && r.author.uid !== me.uid && !r.deleted ? `<div class="judge"><button class="mini f" data-jr>✅ 猜对了</button><button class="mini r" data-jw>❌ 没猜对</button>${r.verdict ? '<button class="mini" data-jc>撤销判定</button>' : ''}</div>` : ''}
         ${r.deleted || r.hiddenForMe ? '' : `<div class="ops"><a data-q>回复</a><a data-l class="${r.liked ? 'on' : ''}">👍 ${r.likes || '赞'}</a><a data-m>⋯</a></div>`}</div></div>`;
     }
     function render() {
@@ -780,6 +791,10 @@
         const q = $('[data-q]', el); if (q) q.onclick = () => bar.quote(r);
         const l = $('[data-l]', el); if (l) l.onclick = async () => { const x = await api('like', { type: 'reply', id: r.id }); r.liked = x.liked; r.likes = x.likes; l.classList.toggle('on', x.liked); l.textContent = `👍 ${x.likes || '赞'}`; };
         const m = $('[data-m]', el); if (m) m.onclick = () => floorMenu(r);
+        const jd = async v => { const x = await api('judge', { id: r.id, verdict: v }); r.verdict = x.verdict || undefined; const d2 = await api('post', { id }); p.secret = d2.post.secret; render(); toast(v ? '已判定，已通知对方' : '已撤销'); };
+        const jr = $('[data-jr]', el); if (jr) jr.onclick = () => jd('right');
+        const jw = $('[data-jw]', el); if (jw) jw.onclick = () => jd('wrong');
+        const jc = $('[data-jc]', el); if (jc) jc.onclick = () => jd('');
       });
     }
     function floorMenu(r) {
@@ -839,6 +854,11 @@
 
   function replyBar(p, onSent) {
     if (p.hiddenForMe || p.deleted) return { quote() {} };
+    if (p.secret && !p.secret.all && (p.secret.right || p.secret.left <= 0)) {
+      document.body.insertAdjacentHTML('beforeend', `<div class="rbar"><div class="in locked">${p.secret.right ? '🎉 你已经答对啦' : `你的 ${p.secret.max} 次机会已经用完了`}</div></div>`);
+      document.body.classList.add('hasbar');
+      return { quote() {} };
+    }
     if (p.locked && !isAdmin()) {
       document.body.insertAdjacentHTML('beforeend', '<div class="rbar"><div class="in locked">🔒 帖子已锁定，不能回复</div></div>');
       document.body.classList.add('hasbar');
@@ -900,6 +920,9 @@
       <div class="avops"><button class="mini" id="atb">＠ 提到会员</button></div>
       ${post ? '' : `<div class="pollf"><label class="chk"><input type="checkbox" id="pon"> 📊 添加投票</label>
         <div id="pbox" hidden><div id="popts"></div><div class="avops"><button class="mini" id="padd">＋ 加一个选项</button><label class="chk"><input type="checkbox" id="pmulti"> 可以多选</label></div></div></div>`}
+      ${isAdmin() ? `<div class="pollf"><label class="chk"><input type="checkbox" id="son" ${post && post.secret ? 'checked' : ''}> 🤫 悄悄话帖：回复只有本人和超级管理员可见（竞猜、征集用）</label>
+        <div id="sbox" ${post && post.secret ? '' : 'hidden'}><div class="avops"><label class="chk">每人最多回复 <input type="number" id="smax" min="1" max="20" value="${esc(post && post.secret ? post.secret.max : 2)}" class="numin"> 次</label></div>
+        <label class="chk"><input type="checkbox" id="swin" ${post && post.secret && !post.secret.showWinners ? '' : 'checked'}> 公开显示"已猜中"名单</label></div></div>` : ''}
       <div class="fld"><span>图片（最多 6 张，上传前自动压缩）</span></div><div class="pics" id="pics"></div>
     </div>`;
     const sel = $('#board'), evf = $('#evf');
@@ -908,6 +931,7 @@
     const pk = picker($('#pics'), 6);
     if (post) pk.set(post.images);
     $('#atb').onclick = () => pickMember(n => insertAt($('#body'), '@' + n + ' '));
+    if ($('#son')) $('#son').onchange = () => { $('#sbox').hidden = !$('#son').checked; };
     if ($('#pon')) {
       const addOpt = v => { if ($$('#popts input').length >= 8) return toast('最多 8 个选项'); $('#popts').insertAdjacentHTML('beforeend', `<input class="popt" maxlength="30" placeholder="选项 ${$$('#popts input').length + 1}" value="${esc(v || '')}">`); };
       addOpt(); addOpt();
@@ -920,6 +944,7 @@
       if (pk.busy()) return toast('图片还在上传，请稍等');
       const b = boardOf(sel.value);
       const data = { board: sel.value, title: $('#title').value, body: $('#body').value, images: pk.ids() };
+      if ($('#son')) data.secret = $('#son').checked ? { on: true, max: $('#smax').value, showWinners: $('#swin').checked } : null;
       if ($('#pon') && $('#pon').checked) {
         const opts = $$('#popts input').map(x => x.value.trim()).filter(Boolean);
         if (opts.length < 2) return toast('投票至少要填 2 个选项');
