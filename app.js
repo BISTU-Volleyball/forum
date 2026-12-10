@@ -15,6 +15,22 @@
     }
     return h;
   }
+  const nickColl = new Intl.Collator('zh-Hans-CN', { sensitivity: 'base', numeric: true });
+
+  // 昵称首字母：英文取首字母，中文按拼音首字母（用拼音分界字判断），其他（数字、符号）排最前
+  const PY_BOUND = '阿八嚓哒妸发旮哈讥咔垃妈拏噢妑七呥仨他哇夕丫帀'.split('');
+  const PY_LETTER = 'ABCDEFGHJKLMNOPQRSTWXYZ'.split('');
+  function nickInitial(nick, coll) {
+    const ch = String(nick || '').trim().charAt(0);
+    if (/[A-Za-z]/.test(ch)) return ch.toUpperCase();
+    if (/[一-龥]/.test(ch)) { let k = -1; for (let i = 0; i < PY_BOUND.length; i++) if (coll.compare(ch, PY_BOUND[i]) >= 0) k = i; return k >= 0 ? PY_LETTER[k] : '#'; }
+    return '#';
+  }
+  function sortByNick(list, coll) {
+    const key = new Map(list.map(u => [u, nickInitial(u.nick, coll)]));
+    return list.sort((a, b) => { const x = key.get(a), y = key.get(b); if (x !== y) return x === '#' ? -1 : y === '#' ? 1 : x < y ? -1 : 1; return coll.compare(a.nick || '', b.nick || ''); });
+  }
+
   const WD = '日一二三四五六';
   const pad = n => String(n).padStart(2, '0');
   function rel(t) {
@@ -377,7 +393,7 @@
   // 选一位会员（用于 @）
   let membersCache = null;
   async function pickMember(cb) {
-    if (!membersCache || Date.now() - membersCache.at > 300e3) membersCache = { list: (await api('members')).list, at: Date.now() };
+    if (!membersCache || Date.now() - membersCache.at > 300e3) membersCache = { list: sortByNick((await api('members')).list, nickColl), at: Date.now() };
     const s = $('#sheet');
     s.innerHTML = `<div class="box"><div class="st">提到哪位会员？（每次最多 ${isAdmin() ? '50 人，可 @所有人' : me && me.kind === 'guest' ? '5 人' : '10 人'}）</div><div class="search"><input id="pmq" placeholder="搜昵称"></div><div id="pml" class="pml"></div><a class="cancel">取消</a></div>`;
     s.hidden = false;
@@ -1015,6 +1031,7 @@
     frame({ nav: 'members', title: '会员' });
     view.innerHTML = '<div class="loading">加载中…</div>';
     const { list } = await api('members');
+    sortByNick(list, nickColl);
     const render = (qv = '') => {
       const k = qv.trim();
       const rows = k ? list.filter(u => u.nick.includes(k) || (u.college || '').includes(k)) : list;
