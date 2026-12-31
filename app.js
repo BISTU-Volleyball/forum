@@ -672,7 +672,7 @@
     const bd = boardOf(board);
     view.innerHTML = chips + (bd ? `<div class="bdesc"><b>${esc(bd.name)}</b>　${esc(bd.desc || '')}</div>` : '')
       + '<a class="rulebar" href="#/rules"><span class="ri">🤝</span><span class="rt">文明交流 · 友善互助 · 就事论事</span><span class="rl">排友圈公约 ›</span></a>'
-      + (NY && !board ? '<div class="nybar"><span class="ni">🧧</span><span class="nt">2027 新年快乐！<small>祝各位排友新的一年球技大涨、身体倍棒、天天有球打</small></span></div>' : '')
+      + (NY && !board ? '<a class="nybar" href="#/p/b268bc0583d9e21d"><span class="ni">🧧</span><span class="nt">2027 新年快乐！<small>新年接龙进行中：晒出你的排球 flag，赢娟姐定制对联 ›</small></span></a>' : '')
       + '<div id="list"><div class="loading">加载中…</div></div>';
     nyFall();
     $$('.chip', view).forEach(c => c.onclick = () => {
