@@ -357,3 +357,20 @@ img.av { object-fit: cover; background: #e5ebf2; padding: 0; border: 0; }
 .judge { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
 .numin { width: 60px; border: 1px solid #c4d3e4; border-radius: 6px; padding: 3px 6px; font-size: 15px; margin: 0 4px; }
 .chk input.numin { width: 64px; height: auto; }
+
+/* 新年装扮（body.ny，仅 2026-12-31 ~ 2027-01-03） */
+.ny #top { background: linear-gradient(90deg, #b0001a, #DF0017 55%, #c8102e); }
+.ny #top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, #ffd36b, transparent); }
+.nytag { font-style: normal; font-size: 11.5px; font-weight: 700; color: #7a1a00; background: linear-gradient(#ffe9a8, #f5c04a); border-radius: 9px; padding: 0 7px; margin-left: 2px; line-height: 18px; }
+.lantern { position: absolute; top: calc(40px + env(safe-area-inset-top)); font-size: 20px; transform-origin: 50% -8px; animation: nyswing 2.6s ease-in-out infinite; pointer-events: none; }
+.lantern::before { content: ""; position: absolute; left: 50%; top: -8px; width: 1px; height: 9px; background: #8a0010; }
+.lantern.l1 { right: 72px; } .lantern.l2 { right: 104px; animation-delay: -1.3s; font-size: 17px; top: calc(42px + env(safe-area-inset-top)); }
+@keyframes nyswing { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+.nybar { display: flex; align-items: center; gap: 10px; margin: 8px 8px 0; padding: 10px 12px; border-radius: 10px; background: linear-gradient(100deg, #c8102e, #e8323f); color: #fff; box-shadow: 0 1px 4px rgba(176,0,26,.25); }
+.nybar .ni { font-size: 26px; }
+.nybar .nt { font-weight: 700; font-size: 16px; line-height: 1.4; color: #ffe9a8; }
+.nybar small { display: block; font-weight: 400; font-size: 12.5px; color: #fff; }
+.nyfall { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+.nyfall i { position: absolute; top: -40px; font-style: normal; animation: nydrop linear forwards; }
+@keyframes nydrop { 0% { transform: translateY(0) rotate(0); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(105vh) rotate(300deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lantern { animation: none; } }

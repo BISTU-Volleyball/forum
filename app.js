@@ -17,6 +17,30 @@
   }
   const nickColl = new Intl.Collator('zh-Hans-CN', { sensitivity: 'base', numeric: true });
 
+  // 新年装扮：北京时间 2026-12-31 0:00 ~ 2027-01-03 24:00 自动开启，过后自动恢复原样
+  const NY = (() => { const t = Date.now(); return t >= Date.UTC(2026, 11, 30, 16) && t < Date.UTC(2027, 0, 3, 16); })();
+  if (NY) {
+    document.body.classList.add('ny');
+    const tc = $('meta[name="theme-color"]'); if (tc) tc.content = '#C8102E';
+    const br = $('#brand'); if (br) br.insertAdjacentHTML('beforeend', '<em class="nytag">新年快乐</em>');
+    $('#top .tb').insertAdjacentHTML('afterend', '<span class="lantern l1" aria-hidden="true">🏮</span><span class="lantern l2" aria-hidden="true">🏮</span>');
+  }
+  let nyFx = false;
+  function nyFall() {   // 首页打开时飘一次彩纸（每次打开网页只飘一次）
+    if (nyFx || !NY || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    nyFx = true;
+    const box = document.createElement('div'); box.className = 'nyfall'; box.setAttribute('aria-hidden', 'true');
+    const E = ['🎉', '✨', '🏐', '🧧', '🎊', '❄️'];
+    for (let i = 0; i < 22; i++) {
+      const e = document.createElement('i'); e.textContent = E[i % E.length];
+      e.style.left = (Math.random() * 96) + '%'; e.style.animationDelay = (Math.random() * 1.6) + 's';
+      e.style.animationDuration = (2.8 + Math.random() * 1.8) + 's'; e.style.fontSize = (14 + Math.random() * 12) + 'px';
+      box.appendChild(e);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 6000);
+  }
+
   // 昵称首字母：英文取首字母，中文按拼音首字母（用拼音分界字判断），其他（数字、符号）排最前
   const PY_BOUND = '阿八嚓哒妸发旮哈讥咔垃妈拏噢妑七呥仨他哇夕丫帀'.split('');
   const PY_LETTER = 'ABCDEFGHJKLMNOPQRSTWXYZ'.split('');
@@ -648,7 +672,9 @@
     const bd = boardOf(board);
     view.innerHTML = chips + (bd ? `<div class="bdesc"><b>${esc(bd.name)}</b>　${esc(bd.desc || '')}</div>` : '')
       + '<a class="rulebar" href="#/rules"><span class="ri">🤝</span><span class="rt">文明交流 · 友善互助 · 就事论事</span><span class="rl">排友圈公约 ›</span></a>'
+      + (NY && !board ? '<div class="nybar"><span class="ni">🧧</span><span class="nt">2027 新年快乐！<small>祝各位排友新的一年球技大涨、身体倍棒、天天有球打</small></span></div>' : '')
       + '<div id="list"><div class="loading">加载中…</div></div>';
+    nyFall();
     $$('.chip', view).forEach(c => c.onclick = () => {
       if (c.dataset.b === board) { delete listCache[key]; route(); return; }
       location.hash = c.dataset.b ? `#/?b=${c.dataset.b}` : '#/';
