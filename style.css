@@ -374,3 +374,8 @@ img.av { object-fit: cover; background: #e5ebf2; padding: 0; border: 0; }
 .nyfall i { position: absolute; top: -40px; font-style: normal; animation: nydrop linear forwards; }
 @keyframes nydrop { 0% { transform: translateY(0) rotate(0); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(105vh) rotate(300deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .lantern { animation: none; } }
+
+/* 匿名信箱 */
+.mailbody { white-space: pre-wrap; word-break: break-word; }
+.mh { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 18px 0 4px; }
+.mcode { font-family: ui-monospace, Consolas, monospace; font-size: 18px; letter-spacing: 1px; color: var(--blue); user-select: all; }

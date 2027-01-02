@@ -515,7 +515,8 @@
     <p>3. 存放：腾讯云 CloudBase（上海），密码只存加密后的摘要，任何人都看不到原密码。</p>
     <p>4. 私信：只有对话双方能看到；被举报的那一条私信管理员可以看到，用于处理骚扰。</p>
     <p>5. 亲友账号：教职工亲友凭会员邀请注册，填写真实姓名和与邀请人的关系，这些信息只有管理员和邀请人能看到；仅限年满 18 周岁。</p>
-    <p>6. 注销：可随时在"我的 → 注销账号"自助注销，注销后删除姓名、工号、学院和密码，已发内容的作者显示为"已注销用户"。</p>`;
+    <p>6. 匿名信箱：来信不记录写信人的账号、姓名和具体时间（只记日期），超级管理员也查不到是谁写的；只有超级管理员能看到来信内容。</p>
+    <p>7. 注销：可随时在"我的 → 注销账号"自助注销，注销后删除姓名、工号、学院和密码，已发内容的作者显示为"已注销用户"。</p>`;
 
   async function pageRegister() {
     frame({ title: '申请注册', back: true });
@@ -523,7 +524,7 @@
     view.innerHTML = `<form class="form" id="f">
       <p class="lead">排友圈仅限信息科大教职工排协会员使用。提交后由管理员人工审核，通过后用工号和密码登录。</p>
       ${regForm()}
-      <div class="privacy">${PRIVACY}<p>7. 使用排友圈请遵守 <a href="#/rules">排友圈公约</a>：文明友善、就事论事。</p></div>
+      <div class="privacy">${PRIVACY}<p>8. 使用排友圈请遵守 <a href="#/rules">排友圈公约</a>：文明友善、就事论事。</p></div>
       <button class="btn o">我已阅读上述说明和公约，提交申请</button>
       <p class="alt">已有账号？<a href="#/login">去登录</a></p></form>`;
     bindEyes(view);
@@ -946,7 +947,9 @@
     if (editId) { try { post = (await api('post', { id: editId })).post; } catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; } }
     const boards = cfg.boards.filter(b => !b.adminOnly || isAdmin() || (post && post.board === b.id));
     const draftKey = 'pf_draft';
-    const draft = !editId ? JSON.parse(localStorage.getItem(draftKey) || '{}') : {};
+    const mp = !editId && q.get('mail') ? JSON.parse(sessionStorage.getItem('pf_mailpub') || 'null') : null;
+    const mailPub = mp && mp.id === q.get('mail') ? mp : null;
+    const draft = mailPub ? { board: 'notice', title: '【匿名信箱】', body: `📮 匿名信箱收到一封来信（为保护来信人，已隐去可能看出是谁的细节）：\n\n「${mailPub.body}」\n\n——————\n回复：\n` } : !editId ? JSON.parse(localStorage.getItem(draftKey) || '{}') : {};
     const cur = post ? post.board : q.get('b') && boards.some(b => b.id === q.get('b')) ? q.get('b') : draft.board || (boards.find(b => !b.adminOnly) || boards[0]).id;
     const ev = post && post.event ? post.event : draft.event || {};
     view.innerHTML = `<div class="form">
@@ -980,7 +983,7 @@
       $('#pon').onchange = () => { $('#pbox').hidden = !$('#pon').checked; };
       $('#padd').onclick = () => addOpt();
     }
-    const save = () => { if (!editId) localStorage.setItem(draftKey, JSON.stringify({ board: sel.value, title: $('#title').value, body: $('#body').value, event: { place: $('#evp').value, cap: $('#evc').value } })); };
+    const save = () => { if (!editId && !mailPub) localStorage.setItem(draftKey, JSON.stringify({ board: sel.value, title: $('#title').value, body: $('#body').value, event: { place: $('#evp').value, cap: $('#evc').value } })); };
     view.addEventListener('input', save);
     $('#home-link').onclick = async () => {
       if (pk.busy()) return toast('图片还在上传，请稍等');
@@ -1000,6 +1003,7 @@
       const btn = $('#home-link'); btn.disabled = true;
       try {
         if (editId) { await api('editPost', { id: editId, ...data }); toast('已保存'); invalidate(); history.back(); }
+        else if (mailPub) { const r = await api('newPost', data); await api('admin.mailSet', { id: mailPub.id, status: 'public', postId: r.id }).catch(() => {}); sessionStorage.removeItem('pf_mailpub'); invalidate(); location.replace(`#/p/${r.id}`); }
         else { const r = await api('newPost', data); localStorage.removeItem(draftKey); invalidate(); location.replace(`#/p/${r.id}`); if (r.mentionOver) setTimeout(() => toast(`@ 的人太多，有 ${r.mentionOver} 人没有收到提醒`, 3500), 600); }
       } catch (e) { btn.disabled = false; }
     };
@@ -1160,13 +1164,14 @@
     view.innerHTML = `<div class="prof">${avatar(me, 'l')}<div><div class="n">${esc(me.nick)}${gst ? ' <span class="badge gst">亲友</span>' : ''}</div><div class="s">${gst ? `${esc(me.name)} · 登录名 ${esc(me.workNo)}` : `${esc(me.college)}${me.showCollege ? '' : '（不对外显示）'} · ${esc(me.name)} · 工号 ${esc(me.workNo)}`}</div>
       <div class="s">${me.role === 'super' ? '超级管理员 · ' : me.role === 'admin' ? '管理员 · ' : ''}${new Date(me.at).getFullYear()}年${new Date(me.at).getMonth() + 1}月加入</div></div></div>
       ${me.muteUntil > Date.now() ? `<div class="hint warn">你已被禁言，${esc(new Date(me.muteUntil).toLocaleString())} 后恢复</div>` : ''}
-      ${a ? `<div class="list"><a class="li" href="#/admin/pending">🛠️ 管理后台<span class="r">${me.pending ? `<span class="cnt">审核 ${me.pending}</span> ` : ''}${me.reports ? `<span class="cnt">举报 ${me.reports}</span>` : ''}${backupDue() ? ' <span class="cnt">该备份了</span>' : ''} ›</span></a></div>` : ''}
+      ${a ? `<div class="list"><a class="li" href="#/admin/pending">🛠️ 管理后台<span class="r">${me.pending ? `<span class="cnt">审核 ${me.pending}</span> ` : ''}${me.reports ? `<span class="cnt">举报 ${me.reports}</span>` : ''}${me.mail ? ` <span class="cnt">来信 ${me.mail}</span>` : ''}${backupDue() ? ' <span class="cnt">该备份了</span>' : ''} ›</span></a></div>` : ''}
       <div class="list">
         <a class="li" href="#/msg">🔔 消息<span class="r">${me.unread ? `<span class="cnt">${me.unread}</span>` : ''} ›</span></a>
         <a class="li" href="#/msg?t=dm">✉️ 私信<span class="r">${me.dmUnread ? `<span class="cnt">${me.dmUnread}</span>` : ''} ›</span></a>
         <a class="li" href="#/user/${esc(me.uid)}">🪪 我的主页<span class="r">›</span></a>
         <a class="li" href="#/me/posts">📝 我的帖子<span class="r">›</span></a>
         <a class="li" href="#/me/joins">🏐 我报名的约球<span class="r">›</span></a>
+        <a class="li" href="#/mail">📮 匿名信箱<span class="r">有话想说又不方便署名 ›</span></a>
         ${gst ? '' : '<a class="li" href="#/me/guests">👨‍👩‍👧 邀请亲友<span class="r">›</span></a>'}</div>
       <div class="list">
         <a class="li" href="#/me/profile">✏️ 修改昵称 / 头像<span class="r">›</span></a>
@@ -1314,10 +1319,10 @@
     await loadMe(true);
     if (!isAdmin()) { view.innerHTML = '<div class="empty">需要管理员权限</div>'; return; }
     const tabs = [['pending', '注册审核', me.pending], ['reports', '举报', me.reports], ['users', '用户'], ['trash', '回收站'], ['settings', '设置'], ['logs', '操作记录']];
-    if (me.role === 'super') tabs.push(['backup', '备份', backupDue() ? '!' : 0]);
+    if (me.role === 'super') tabs.push(['mail', '匿名信箱', me.mail], ['backup', '备份', backupDue() ? '!' : 0]);
     view.innerHTML = `<div class="atabs">${tabs.map(([k, n, c]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${n}${c ? `<b>${c}</b>` : ''}</a>`).join('')}</div><div id="ab"><div class="loading">加载中…</div></div>`;
     const ab = $('#ab');
-    const fn = { pending: adminPending, reports: adminReports, users: adminUsers, trash: adminTrash, settings: adminSettings, logs: adminLogs, backup: adminBackup }[tab] || adminPending;
+    const fn = { pending: adminPending, reports: adminReports, users: adminUsers, trash: adminTrash, settings: adminSettings, logs: adminLogs, backup: adminBackup, mail: adminMail }[tab] || adminPending;
     await fn(ab);
     paint(ab);
   }
@@ -1454,6 +1459,100 @@
     ab.innerHTML = list.length ? list.map(l => `<div class="logrow">${esc(tm(l.at))}　<b>${esc(l.by)}</b> ${esc(l.action)}　${esc(l.detail)}</div>`).join('') : '<div class="empty">暂无记录</div>';
   }
 
+
+  // ---------------- 匿名信箱 ----------------
+  const MAIL_ST = { new: '已送达，未读', read: '超管已读', public: '已公开回复', handled: '已处理' };
+  const mailCodes = () => { try { return JSON.parse(localStorage.getItem('pf_mailcodes') || '[]'); } catch (e) { return []; } };
+  const setMailCodes = l => localStorage.setItem('pf_mailcodes', JSON.stringify(l.slice(0, 30)));
+  const fmtCode = c => c.replace(/(.{5})(?=.)/g, '$1-');
+  function copyText(t, title, ok) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(ok)).catch(() => dialog({ title, input: true, value: t, ok: '关闭' })); }
+  async function pageMail() {
+    frame({ title: '匿名信箱', back: true });
+    await loadMe();
+    view.innerHTML = `<div class="form">
+      <div class="hint">📮 对协会、活动、场地、规则、某件事有意见或吐槽，又不方便署名，可以写在这里。<br>
+      · <b>只有超级管理员能看到</b>，其他管理员和会员都看不到；<br>
+      · <b>系统不记录是谁写的</b>：来信里不存你的账号，只记日期不记具体时间，超级管理员也查不到；<br>
+      · 超管可能把来信隐去细节后公开回复，或私下转给相关同事处理；<br>
+      · 发出后会给你一个<b>取件码</b>，凭码查看处理进度和超管的回复，也可以撤回。</div>
+      <div class="hint warn">请对事不对人，不点名、不影射具体的人，遵守 <a href="#/rules">排友圈公约</a>。也请留意：信里提到的细节、说话习惯，可能让人猜出是你。</div>
+      <label class="fld"><span>想说的话（最多 1000 字）</span><textarea id="mb" maxlength="1000" rows="7" placeholder="比如：周三晚上的场地总被占，能不能……"></textarea></label>
+      <label class="fld chk"><input type="checkbox" id="mkeep" checked> 在这台设备上记住取件码（方便查看回复；公用设备请取消）</label>
+      <button class="btn" id="msend">匿名发送</button>
+      <h3 class="mh">我的来信 <a class="mini" id="madd">＋ 输入取件码</a></h3>
+      <div id="mlist"><div class="loading">加载中…</div></div></div>`;
+    $('#msend').onclick = async () => {
+      const body = $('#mb').value.trim();
+      if (body.length < 5) return toast('至少写 5 个字');
+      if (!await dialog({ title: '匿名发送？', text: '发出后不能修改，只能凭取件码撤回。', ok: '发送' })) return;
+      const btn = $('#msend'); btn.disabled = true;
+      try {
+        const r = await api('mailSend', { body });
+        if ($('#mkeep').checked) setMailCodes([{ code: r.code }, ...mailCodes()]);
+        $('#mb').value = '';
+        await dialog({ title: '已匿名送达 ✅', text: `你的取件码：<b class="mcode">${esc(fmtCode(r.code))}</b><br>凭它查看回复或撤回。${$('#mkeep').checked ? '已记在这台设备上，' : ''}建议截图或抄下来，丢了无法找回。`, ok: '知道了' });
+        showList();
+      } catch (e) { /* 已提示 */ }
+      btn.disabled = false;
+    };
+    $('#madd').onclick = async () => {
+      const v = await dialog({ title: '输入取件码', input: true, placeholder: '10 位字母数字' });
+      const c = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!c) return;
+      if (c.length !== 10) return toast('取件码是 10 位');
+      if (!mailCodes().some(x => x.code === c)) setMailCodes([{ code: c }, ...mailCodes()]);
+      showList();
+    };
+    async function showList() {
+      const box = $('#mlist');
+      const codes = mailCodes();
+      if (!codes.length) { box.innerHTML = '<div class="empty">还没有来信记录</div>'; return; }
+      let list;
+      // 查询不带登录身份：服务器不知道是谁在查
+      try { list = (await api('mailCheck', { codes: codes.map(x => x.code), token: undefined })).list; } catch (e) { box.innerHTML = '<div class="empty">加载失败</div>'; return; }
+      box.innerHTML = list.map(m => `<div class="acard" data-c="${esc(m.code)}"><div class="h">${m.gone ? '已撤回或已删除' : esc(MAIL_ST[m.status] || m.status)}<span class="w">${m.gone ? '' : esc(m.d) + ' · '}取件码 ${esc(fmtCode(m.code))}</span></div>
+        ${m.gone ? '' : `<div class="d mailbody">${esc(m.body)}</div>`}
+        ${m.note ? `<div class="hint"><b>超管回复</b>（${esc(m.noteD)}）：<span class="mailbody">${esc(m.note)}</span></div>` : ''}
+        <div class="ops">${m.postId ? `<a class="mini f" href="#/p/${esc(m.postId)}">看公开回复</a>` : ''}${m.gone ? '' : '<button class="mini r" data-w>撤回</button>'}<button class="mini" data-x>从本机移除记录</button></div></div>`).join('');
+      $$('.acard', box).forEach(c => {
+        const code = c.dataset.c;
+        const w = $('[data-w]', c);
+        if (w) w.onclick = async () => {
+          if (!await dialog({ title: '撤回这封信？', text: '撤回后超管就看不到了（如果已经读过或公开，撤回不能收回已公开的帖子）。', ok: '撤回', danger: true })) return;
+          await api('mailWithdraw', { code, token: undefined }); toast('已撤回'); showList();
+        };
+        $('[data-x]', c).onclick = () => { setMailCodes(mailCodes().filter(x => x.code !== code)); showList(); };
+      });
+    }
+    showList();
+  }
+  async function adminMail(ab) {
+    if (me.role !== 'super') { ab.innerHTML = '<div class="empty">匿名信箱只有超级管理员能看</div>'; return; }
+    const { list } = await api('admin.mail');
+    me.mail = 0;
+    ab.innerHTML = `<div class="hint">来信不含任何写信人信息（没有账号，只有日期），这里看到的就是全部。公开回复时请先删改可能看出是谁的细节。</div>` + (list.length ? list.map((m, i) => `<div class="acard" data-i="${i}"><div class="h">${esc(m.d)}<span class="w">${esc(MAIL_ST[m.status] || m.status)}${m.status === 'new' ? ' 🆕' : ''}</span></div>
+      <div class="d mailbody">${esc(m.body)}</div>
+      ${m.note ? `<div class="hint"><b>给来信人的回复</b>：<span class="mailbody">${esc(m.note)}</span></div>` : ''}
+      <div class="ops">${m.postId ? `<a class="mini" href="#/p/${esc(m.postId)}">公开帖</a>` : '<button class="mini f" data-pub>公开回复</button>'}
+      <button class="mini" data-note>${m.note ? '改回复' : '回复来信人'}</button>
+      ${m.status === 'handled' ? '' : '<button class="mini o" data-done>标记已处理</button>'}
+      <button class="mini" data-cp>复制内容</button><button class="mini r" data-del>删除</button></div></div>`).join('') : '<div class="empty"><b>📭</b>还没有来信</div>');
+    $$('.acard', ab).forEach(c => {
+      const m = list[c.dataset.i];
+      const pub = $('[data-pub]', c);
+      if (pub) pub.onclick = () => { sessionStorage.setItem('pf_mailpub', JSON.stringify({ id: m.id, body: m.body })); location.hash = `#/new?mail=${m.id}`; };
+      $('[data-note]', c).onclick = async () => {
+        const v = await dialog({ title: '回复来信人', text: '只有持取件码的来信人能看到（最多 500 字）。留空则撤掉回复。', textarea: true, value: m.note, ok: '保存' });
+        if (v == null) return;
+        await api('admin.mailSet', { id: m.id, note: v, ...(v.trim() && m.status !== 'public' ? { status: 'handled' } : {}) }); toast('已保存'); adminMail(ab);
+      };
+      const done = $('[data-done]', c);
+      if (done) done.onclick = async () => { await api('admin.mailSet', { id: m.id, status: 'handled' }); toast('已标记'); adminMail(ab); };
+      $('[data-cp]', c).onclick = () => copyText(m.body, '来信内容', '已复制，可以私信转给相关同事');
+      $('[data-del]', c).onclick = async () => { if (!await dialog({ title: '删除这封来信？', text: '删除后不能恢复，来信人凭取件码会看到"已删除"。', ok: '删除', danger: true })) return; await api('admin.mailDel', { id: m.id }); toast('已删除'); adminMail(ab); };
+    });
+  }
+
   // ---------------- 路由 ----------------
   const PUBLIC = new Set(['login', 'register', 'setup', 'privacy', 'a2hs', 'rules', 'join']);
   async function route() {
@@ -1485,6 +1584,7 @@
         if (seg[1] === 'notify') return await pageNotify();
       }
       if (head === 'u') return await pagePostList(`${q.get('n') || '会员'}的帖子`, 'posts', { uid: seg[1] });
+      if (head === 'mail') return await pageMail();
       if (head === 'admin') return await pageAdmin(seg[1] || 'pending');
       if (head === 'login') return await pageLogin();
       if (head === 'register') return await pageRegister();
